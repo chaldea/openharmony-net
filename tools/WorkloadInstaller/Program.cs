@@ -64,6 +64,12 @@ public static class Program
 
             string band = metadata["WorkloadFeatureBand"];
             var sdk = DiscoverSdk(root, band);
+            if (OperatingSystem.IsWindows() && File.Exists(Path.Combine(sdk.Root, "metadata", "workloads", band, "installertype", "msi")))
+            {
+                string version = metadata["WorkloadVersion"];
+                string manifest = ReadResource("WorkloadManifest.json.in").Replace("@VERSION@", version);
+                return new UserWorkload(sdk, version, manifest, ReadResource("WorkloadManifest.targets")).Execute(command, options);
+            }
             var registration = new ManifestRegistration(sdk, band);
             switch (command)
             {
@@ -145,7 +151,7 @@ public static class Program
         return reader.ReadToEnd();
     }
 
-    private static string Run(string executable, string[] arguments)
+    internal static string Run(string executable, string[] arguments)
     {
         var start = new ProcessStartInfo(executable) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (string argument in arguments) start.ArgumentList.Add(argument);
@@ -163,7 +169,7 @@ public static class Program
         return output.Result.Trim();
     }
 
-    private static int RunInteractive(string executable, string[] arguments)
+    internal static int RunInteractive(string executable, string[] arguments)
     {
         var start = new ProcessStartInfo(executable) { UseShellExecute = false };
         foreach (string argument in arguments) start.ArgumentList.Add(argument);

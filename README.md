@@ -27,6 +27,15 @@ openjdk 21.0.12.1
 
 ### 2. 安装 workload
 
+**Windows 推荐使用独立的 .NET SDK ZIP 包。** 将 SDK 解压到当前用户可写的目录（例如 `%LOCALAPPDATA%\dotnet-ohos`），并在 PowerShell 中选择这份 SDK，即可在普通终端运行下方的安装命令。
+
+```powershell
+$env:DOTNET_ROOT = "$env:LOCALAPPDATA\dotnet-ohos"
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+```
+
+如果使用 MSI 安装包安装的 .NET SDK，请先**以管理员身份打开 PowerShell**，再运行 `ohos workload install`，否则会提示安装失败。
+
 ```bash
 dotnet tool install -g Chaldea.OpenHarmony.Workload
 ohos workload install # 安装当前dotnet版本的workload

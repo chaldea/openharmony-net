@@ -3,14 +3,18 @@
 The `ohos` command manages the `harmonyos` workload. It embeds the manifest
 and installs the SDK, templates and runtime packs for the same release.
 
-Prerequisites: Windows x64, Linux x64 or macOS x64/arm64, a writable standalone
-.NET SDK in feature band 11.0.100, and its .NET 11 runtime on PATH. Use the SDK
-ZIP/tarball or dotnet-install; MSI-managed SDKs cannot install these file-based
-workload packs. Select the standalone SDK with PATH before running:
+Use .NET SDK feature band 11.0.100 on Windows x64, Linux x64 or macOS x64/arm64.
+On MSI-managed Windows SDKs, ohos registers a user-visible manifest resolver root.
+Open a new terminal after registration. The native CLI installs and removes MSI
+packs and owns the installed-workload list. Unsigned local MSI builds require
+explicit development-mode signature handling and Windows elevation.
+On macOS the CLI uses file-based workload packs with the SDK installed by pkg.
 
 ```powershell
 dotnet tool install -g Chaldea.OpenHarmony.Workload
-ohos workload install
+ohos workload register
+# On Windows, open a new terminal here.
+dotnet workload install harmonyos --skip-manifest-update
 dotnet new ohos -o MyApp
 cd MyApp
 dotnet build
@@ -25,8 +29,15 @@ subsequent dotnet commands. Add the official HarmonyOS command-line tools'
 - `ohos workload list` shows installed workloads and their manifest versions.
 - `ohos workload update` updates all installed workloads. Install and update accept
   dotnet options such as `--source <feed>` (repeatable) and `--configfile <file>`.
-- `ohos workload uninstall` removes the packs and then unregisters the manifest.
+- `ohos workload uninstall` removes the packs. On MSI-managed SDKs use unregister separately.
 - `ohos workload register` and `ohos workload unregister` manage the manifest separately.
+
+## Windows MSI packaging
+
+On Windows use `./build.ps1 -Target Pack -IncludeWindowsMsi -Version <version>`
+and `./tools/prepare-release.ps1 -IncludeWindowsMsi -Version <version>`.
+The build uses Microsoft Arcade and WiX to generate x64 NuGet payload packages for
+the four workload packs and the manifest. Signing is a separate release step.
 
 ## Emulator commands
 

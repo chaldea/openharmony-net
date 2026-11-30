@@ -95,7 +95,7 @@ function Assert-Hap {
 
 try {
     $env:PATH = @($DotnetRoot, (Join-Path $CommandLineTools 'bin'), $env:PATH) -join [IO.Path]::PathSeparator
-    $env:DOTNET_ROOT = $null
+    $env:DOTNET_ROOT = $DotnetRoot
     $env:DOTNET_ROOT_X64 = $null
     $env:DOTNET_ROOT_ARM64 = $null
     $env:DOTNET_CLI_HOME = Join-Path $runRoot 'cli-home'
@@ -113,7 +113,7 @@ try {
     $toolPath = Join-Path $runRoot 'tools'
     Invoke-Dotnet 'tool-install' @('tool','install','Chaldea.OpenHarmony.Workload','--tool-path',$toolPath,
         '--version',$Version,'--source',$PackageSource,'--configfile',(Join-Path $runRoot 'NuGet.Config'))
-    $ohos = Join-Path $toolPath $(if ($executableExtension) { 'ohos.cmd' } else { 'ohos' })
+    $ohos = Join-Path $toolPath $(if ($executableExtension) { 'ohos.exe' } else { 'ohos' })
     Invoke-Dotnet 'tool-command' @('--version') -Executable $ohos
     Invoke-Dotnet 'install' @('workload','install','--source',$PackageSource) -Executable $ohos
     $installed = $true

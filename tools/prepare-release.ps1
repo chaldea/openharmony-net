@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$')][string]$Version,
     [ValidatePattern('^[0-9a-f]{40}$')][string]$SourceCommit,
     [ValidatePattern('^[0-9a-f]{40}$')][string]$RuntimeCommit,
+    [switch]$IncludeWindowsMsi,
     [string]$PackageDirectory = (Join-Path $PSScriptRoot '../artifacts/packages'),
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '../artifacts/release')
 )
@@ -97,6 +98,22 @@ foreach ($id in $catalog.packages) {
     }
     finally { $zip.Dispose() }
     $files += Get-Item -LiteralPath $path
+}
+if ($IncludeWindowsMsi) {
+    $manifestId = "Chaldea.OpenHarmony.Workload.Manifest-$($catalog.featureBand)"
+    $zip = [IO.Compression.ZipFile]::OpenRead((Get-Item (Join-Path $PackageDirectory "$manifestId.$Version.nupkg")).FullName)
+    try { $manifest = (Read-ZipText $zip 'data/WorkloadManifest.json') | ConvertFrom-Json } finally { $zip.Dispose() }
+    foreach ($id in @($manifest.workloads.harmonyos.packs) + @($manifestId)) {
+        $file = Get-Item -ErrorAction Stop (Join-Path $PackageDirectory "$id.Msi.x64.$Version.nupkg")
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            $payload = (Read-ZipText $zip 'data/msi.json') | ConvertFrom-Json
+            if (!$payload.ProductCode -or !$payload.ProviderKeyName -or !$zip.GetEntry("data/$($payload.Payload)")) {
+                throw "Incomplete workload MSI package: $file"
+            }
+        } finally { $zip.Dispose() }
+        $files += $file
+    }
 }
 # Only allowlisted packages are copied; stale upstream-named nupkgs cannot be pushed.
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null

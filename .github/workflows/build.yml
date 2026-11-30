@@ -168,10 +168,10 @@ jobs:
             </packageSourceMapping>
           </configuration>
           EOF
-          unset DOTNET_ROOT OHOS_COMMAND_LINE_TOOLS
+          unset OHOS_COMMAND_LINE_TOOLS
           dotnet tool install Chaldea.OpenHarmony.Workload --tool-path ./workload-tool --version "$WORKLOAD_VERSION" --configfile NuGet.Config
           tool="./workload-tool/ohos"
-          if [[ "$RUNNER_OS" == "Windows" ]]; then tool="$tool.cmd"; fi
+          if [[ "$RUNNER_OS" == "Windows" ]]; then tool="$tool.exe"; fi
           "$tool" workload install --source ./ci-packages
           "$tool" workload list
           dotnet new ohos -n WorkloadSmoke -o workload-app

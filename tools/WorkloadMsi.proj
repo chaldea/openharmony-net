@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <WixVersion>6.0.3-dotnet.6</WixVersion>
+    <ArcadeVersion>11.0.0-beta.26465.108</ArcadeVersion>
+    <MsiRoot>$(RepositoryRoot)artifacts/workload-msi/$(Version)</MsiRoot>
+    <PackageSource Condition="'$(PackageSource)' == ''">$(RepositoryRoot)artifacts/packages</PackageSource>
+    <RestoreAdditionalProjectSources>https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-eng/nuget/v3/index.json</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="Microsoft.DotNet.Build.Tasks.Workloads" Version="[$(ArcadeVersion)]" />
+    <PackageDownload Include="Microsoft.Wix;Microsoft.WixToolset.Heat;Microsoft.WixToolset.UI.wixext;Microsoft.WixToolset.Dependency.wixext;Microsoft.WixToolset.Util.wixext" Version="[$(WixVersion)]" />
+    <Extension Include="$(NuGetPackageRoot)/microsoft.wixtoolset.*.wixext/$(WixVersion)/wixext6/*.dll" />
+    <Manifest Include="$(PackageSource)/Chaldea.OpenHarmony.Workload.Manifest-$(WorkloadFeatureBand).$(Version).nupkg" />
+  </ItemGroup>
+  <UsingTask TaskName="CreateVisualStudioWorkload" AssemblyFile="$(NuGetPackageRoot)/microsoft.dotnet.build.tasks.workloads/$(ArcadeVersion)/tools/net/Microsoft.DotNet.Build.Tasks.Workloads.dll" />
+  <Target Name="BuildWorkloadMsi">
+    <CreateVisualStudioWorkload WorkloadManifestPackageFiles="@(Manifest)" PackageSource="$(PackageSource)"
+        ManifestMsiVersion="$([System.Text.RegularExpressions.Regex]::Match($(Version), &quot;^[0-9.]+&quot;).Value)" BaseIntermediateOutputPath="$(MsiRoot)/obj" BaseOutputPath="$(MsiRoot)/bin"
+        WixExe="$(NuGetPackageRoot)/microsoft.wix/$(WixVersion)/tools/net6.0/any/wix.exe"
+        HeatExe="$(NuGetPackageRoot)/microsoft.wixtoolset.heat/$(WixVersion)/tools/net472/x64/heat.exe"
+        WixExtensions="@(Extension)" CreateWixPacks="false" EnableSideBySideManifests="true">
+      <Output TaskParameter="Msis" ItemName="GeneratedMsi" />
+    </CreateVisualStudioWorkload>
+    <ItemGroup>
+      <PayloadProject Include="%(GeneratedMsi.PackageProject)" Condition="'%(GeneratedMsi.Platform)' == 'x64'" />
+    </ItemGroup>
+    <MSBuild Projects="@(PayloadProject)" Targets="Restore;Pack" Properties="IsPackable=true;PackageOutputPath=$(PackageSource)" />
+  </Target>
+</Project>
