@@ -3,6 +3,7 @@ param(
     [ValidateSet('Build','Test','PackTools','PackRuntime','Pack')][string]$Target = 'Test',
     [ValidateSet('Debug','Release')][string]$Configuration = 'Release',
     [string]$Version = '11.0.0-ohos.1-preview.1',
+    [switch]$IncludeWindowsMsi,
     [string]$RuntimeArtifacts,
     [string]$SdkCatalog,
     [string]$FrameworkNativeSdk = $env:OHOS_NATIVE_HOME
@@ -66,6 +67,10 @@ try {
             Invoke-Checked dotnet (@('pack','src/OpenHarmony.NET.Runtime/pack/OpenHarmony.NET.Runtime.NativeAot.csproj',
                 '-c',$Configuration,'--no-build',"-p:RuntimeAbi=$abi") + $properties)
         }
+    }
+    if ($IncludeWindowsMsi) {
+        if ($Target -ne 'Pack' -or $env:OS -ne 'Windows_NT') { throw 'Use -IncludeWindowsMsi with -Target Pack on Windows.' }
+        Invoke-Checked dotnet @('msbuild','tools/WorkloadMsi.proj','-restore','-t:BuildWorkloadMsi',"-p:Version=$Version")
     }
 }
 finally { Pop-Location }
