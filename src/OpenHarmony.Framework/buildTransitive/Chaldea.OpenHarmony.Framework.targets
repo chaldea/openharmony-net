@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <OpenHarmonyFrameworkRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</OpenHarmonyFrameworkRoot>
+    <DefineConstants>$(DefineConstants);OPENHARMONY_SURFACE_ACCESSIBILITY</DefineConstants>
   </PropertyGroup>
   <UsingTask TaskName="OpenHarmony.Framework.Tasks.PackageHap" AssemblyFile="$(OpenHarmonyFrameworkRoot)/tools/net11.0/OpenHarmony.Framework.Tasks.dll" />
   <UsingTask TaskName="OpenHarmony.Framework.Tasks.RunHap" AssemblyFile="$(OpenHarmonyFrameworkRoot)/tools/net11.0/OpenHarmony.Framework.Tasks.dll" />
@@ -9,7 +10,7 @@
     <Error Condition="'$(OpenHarmonyApiLevel)' != '' and '$(OpenHarmonyApiLevel)' != '0' and $(OpenHarmonyApiLevel) &lt; 15" Text="OpenHarmony.Framework requires API 15 or later." />
     <Error Condition="!Exists('$(OpenHarmonyFrameworkRoot)/native/$(OpenHarmonyAbi)/libopenharmony_framework.so')" Text="The Framework native asset for $(OpenHarmonyAbi) is missing." />
     <ItemGroup>
-      <Content Include="$(OpenHarmonyFrameworkRoot)/native/$(OpenHarmonyAbi)/libopenharmony_framework.so" Link="libopenharmony_framework.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <Content Include="$(OpenHarmonyFrameworkRoot)/native/$(OpenHarmonyAbi)/libopenharmony_framework.so" Link="libopenharmony_framework.so" CopyToOutputDirectory="Always" CopyToPublishDirectory="IfDifferent" />
     </ItemGroup>
   </Target>
   <Target Name="_PrepareOpenHarmonyHap">

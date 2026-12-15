@@ -79,7 +79,61 @@ by name and calls the versioned callback table. Navigation uses the Want paramet
 
 The first host supports one surface/application per process, UI-thread rendering, text/editing keys,
 foreground/background events and app-level back navigation. It does not yet expose multi-window
-composition, IME preedit, accessibility or arbitrary native ArkUI children.
+composition, IME preedit or arbitrary native ArkUI children.
+
+### XComponent accessibility
+
+Override `SurfaceView.AccessibilityNodeProvider` to expose a virtual tree from any C#
+renderer. The host reads the property once after `OnCreated` and detaches before
+`OnDestroyed`. The default is null. The following provider uses the same callback
+for assistive activation that an application can use for touch.
+
+```csharp
+using OpenHarmony.Accessibility;
+using OpenHarmony.Views;
+
+sealed class DocumentNodes : AccessibilityNodeProvider
+{
+    private volatile bool _saved;
+
+    public override AccessibilityNodeInfo CreateRootNode() =>
+        new(1, "Column", "", new(0, 0, 720, 1280))
+        {
+            Children = [
+                new(2, "Button", _saved ? "Saved" : "Save", new(16, 24, 320, 120))
+                    { Clickable = true, Focusable = true }
+            ]
+        };
+
+    public override void OnClick(int nodeId)
+    {
+        if (nodeId != 2) return;
+        _saved = true;
+        NotifyContentChanged();
+    }
+}
+
+abstract class DocumentView : SurfaceView
+{
+    public override AccessibilityNodeProvider AccessibilityNodeProvider { get; } = new DocumentNodes();
+}
+```
+
+Use positive IDs that remain stable for the same element. Supply ArkUI component names
+and physical pixel bounds relative to the XComponent. Omit hidden elements and password
+values. Expose input focus through `Focused`. Framework tracks accessibility focus
+separately, handles prefetch and text search, and sends content and focus events to ArkUI.
+
+`CreateRootNode` runs on demand and may run on a system thread. Return a consistent,
+immutable snapshot or null. Do not wait for the dispatcher from a query. Call
+`NotifyContentChanged()` after changes to content, bounds or state. The next query
+rebuilds the snapshot. Clicks run on the surface dispatcher after checking the current
+node is enabled and clickable. Recheck any application-specific conditions in `OnClick`.
+The host discards queued actions and notifications when the surface is released.
+
+The managed API, NDK bindings and both native libraries are shipped together. The
+Framework build targets define `OPENHARMONY_SURFACE_ACCESSIBILITY` for conditional
+compilation when supporting older packages. The 11.0.1 package lacks this API.
 
 ## Extending native capabilities
 

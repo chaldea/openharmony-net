@@ -1,3 +1,4 @@
+using OpenHarmony.Accessibility;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -42,10 +43,11 @@ public static unsafe class SurfaceApplication
         _failed = false;
         try
         {
-            _host?.OnDestroyed();
+            ReleaseSurface();
             _host = (_factory ?? throw new InvalidOperationException("Call Initialize first."))();
             _host.GraphicsContext = EglContext.CaptureCurrent(_host.Dispatcher);
             _host.OnCreated();
+            if (_host.AccessibilityNodeProvider is { } provider) AccessibilityBridge.Attach(_host, provider);
             Log($"OH_FRAMEWORK created runtime={Environment.Version.Major} backend=OpenGL");
             return 1;
         }
@@ -68,8 +70,16 @@ public static unsafe class SurfaceApplication
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Destroy()
     {
-        try { _host?.OnDestroyed(); }
+        try { ReleaseSurface(); }
         catch (Exception error) { Fail(error); }
+    }
+
+    private static void ReleaseSurface()
+    {
+        var previous = _host;
+        if (previous == null) return;
+        AccessibilityBridge.Detach();
+        try { previous.OnDestroyed(); }
         finally { _host = null; }
     }
 

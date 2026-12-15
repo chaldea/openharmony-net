@@ -1,5 +1,6 @@
 #include "surface_host.h"
 #include <ace/xcomponent/native_interface_xcomponent.h>
+#include <arkui/native_interface_accessibility.h>
 #include <napi/native_api.h>
 #include <hilog/log.h>
 #include <EGL/egl.h>
@@ -21,6 +22,7 @@ bool ready = false;
 bool active = true;
 bool firstFrame = true;
 void* nativeWindow = nullptr;
+OH_NativeXComponent* surfaceComponent = nullptr;
 std::string pendingRoute;
 
 void Log(const char* text) { OH_LOG_Print(LOG_APP, LOG_INFO, 0x170, "OpenHarmony", "%{public}s", text); }
@@ -42,6 +44,7 @@ void Release()
     surface = EGL_NO_SURFACE;
     context = EGL_NO_CONTEXT;
     display = EGL_NO_DISPLAY;
+    surfaceComponent = nullptr;
     nativeWindow = nullptr;
 }
 
@@ -82,6 +85,7 @@ void Created(OH_NativeXComponent* component, void* window)
         Log("OH_EGL_ERROR surface"); Release(); return;
     }
     if (!initialize) { Log("OH_HOST_ERROR configure assembly before creating the surface"); Release(); return; }
+    surfaceComponent = component;
     managed = initialize();
     if (!managed || managed->version != 1 || managed->create(GetProc, Log) != 1) { Release(); return; }
     ready = true;
@@ -222,3 +226,32 @@ napi_value Init(napi_env env, napi_value exports)
 napi_module module{1, 0, nullptr, Init, "openharmony_framework", nullptr, {nullptr}};
 }
 extern "C" __attribute__((constructor)) void RegisterOpenHarmony() { napi_module_register(&module); }
+
+// Optional API, independent of SurfaceCallbacks v1. Access to the provider is scoped to
+// OnCreated..OnDestroyed. The caller owns the callback table for the surface lifetime.
+extern "C" int32_t openharmony_surface_accessibility(ArkUI_AccessibilityProviderCallbacks* callbacks)
+{
+    ArkUI_AccessibilityProvider* provider = nullptr;
+    if (!callbacks || !surfaceComponent ||
+        OH_NativeXComponent_GetNativeAccessibilityProvider(surfaceComponent, &provider) != 0 || !provider)
+        return -1;
+    return OH_ArkUI_AccessibilityProviderRegisterCallback(provider, callbacks);
+}
+
+extern "C" void openharmony_surface_accessibility_event(int32_t type, int32_t id)
+{
+    ArkUI_AccessibilityProvider* provider = nullptr;
+    if (!surfaceComponent ||
+        OH_NativeXComponent_GetNativeAccessibilityProvider(surfaceComponent, &provider) != 0 || !provider)
+        return;
+    auto event = OH_ArkUI_CreateAccessibilityEventInfo();
+    auto node = OH_ArkUI_CreateAccessibilityElementInfo();
+    if (node && event) {
+        OH_ArkUI_AccessibilityElementInfoSetElementId(node, id);
+        OH_ArkUI_AccessibilityEventSetEventType(event, static_cast<ArkUI_AccessibilityEventType>(type));
+        OH_ArkUI_AccessibilityEventSetElementInfo(event, node);
+        OH_ArkUI_SendAccessibilityAsyncEvent(provider, event, [](int32_t) {});
+    }
+    if (node) OH_ArkUI_DestoryAccessibilityElementInfo(node);
+    if (event) OH_ArkUI_DestoryAccessibilityEventInfo(event);
+}
