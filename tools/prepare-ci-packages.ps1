@@ -1,16 +1,22 @@
 [CmdletBinding()]
 param(
     [string]$PackageDirectory = (Join-Path $PSScriptRoot '../artifacts/packages'),
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot '../artifacts/ci-packages')
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '../artifacts/ci-packages'),
+    [string]$Version
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repository = Split-Path $PSScriptRoot -Parent
 [xml]$props = Get-Content (Join-Path $repository 'Directory.Build.props')
-$version = $props.Project.PropertyGroup.OpenHarmonyPackageVersion.InnerText
+$defaultVersion = $props.Project.PropertyGroup.OpenHarmonyPackageVersion.InnerText
 $baseline = Get-Content -Raw (Join-Path $PSScriptRoot 'ci-runtime-packages.json') | ConvertFrom-Json
-if ($version -ne $baseline.version) {
-    throw "Update ci-runtime-packages.json to the runtime baseline for $version before running PR validation."
+if (!$Version) { $Version = $defaultVersion }
+if ($defaultVersion -ne $baseline.version) {
+    throw "Update ci-runtime-packages.json to the runtime baseline for $defaultVersion before running PR validation."
+}
+# Only locally repackaged runtime assets can follow an integration version.
+if (!$baseline.buildFromSource -and $Version -ne $baseline.version) {
+    throw 'Integration versions require buildFromSource to pack matching NativeAOT runtimes.'
 }
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 if (Get-ChildItem -LiteralPath $OutputDirectory -Filter '*.nupkg') {
@@ -19,7 +25,7 @@ if (Get-ChildItem -LiteralPath $OutputDirectory -Filter '*.nupkg') {
 $catalog = Get-Content -Raw (Join-Path $PSScriptRoot 'release-packages.json') | ConvertFrom-Json
 foreach ($id in $catalog.packages) {
     if ($id -like '*.NativeAssets.HarmonyOS') { continue }
-    $name = "$id.$version.nupkg"
+    $name = "$id.$Version.nupkg"
     $destination = Join-Path $OutputDirectory $name
     if ($id -like '*.Runtime.NativeAot.*') {
         if ($baseline.buildFromSource) {
@@ -34,7 +40,7 @@ foreach ($id in $catalog.packages) {
                 if (!$entry) { throw "Missing runtime provenance: $name" }
                 $reader = [IO.StreamReader]::new($entry.Open())
                 try { $manifest = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
-                if ($manifest.version -ne $version -or $manifest.runtimeCommit -ne $runtimeCommit -or
+                if ($manifest.version -ne $Version -or $manifest.runtimeCommit -ne $runtimeCommit -or
                     $manifest.schemaVersion -ne 2 -or !$manifest.compatibilityEntries -or
                     @($manifest.compatibilityEntries | Where-Object sourceDirty).Count) {
                     throw "Runtime package does not match the clean current source: $name"
@@ -48,7 +54,7 @@ foreach ($id in $catalog.packages) {
         if (!$expected -or $expected -notmatch '^[0-9a-f]{64}$') { throw "Missing runtime checksum: $id" }
         $lowerId = $id.ToLowerInvariant()
         $lowerName = $name.ToLowerInvariant()
-        Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/$lowerId/$version/$lowerName" -OutFile $destination
+        Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/$lowerId/$Version/$lowerName" -OutFile $destination
         if ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $expected) {
             Remove-Item -LiteralPath $destination
             throw "Runtime package checksum mismatch: $name"
