@@ -132,9 +132,9 @@ HAP 输出至 `artifacts/sample/`。本机 SDK/Java 路径通过参数提供，�
 
 五个第三方子模块的 URL 和提交由 `.gitmodules` / Git 索引固定。
 `src/`、`tests/`、`tools/` 和 `examples/` 中的改动直接提交到本仓库。
-统一的 CI 工作流位于 `.github/workflows/build.yml`，由 PR 或手动触发，push 不触发。
+统一的 CI 工作流位于 `.github/workflows/build.yml`，由匹配路径的 PR、手动运行和 `main` 推送触发。
 `build` 在 Windows 执行托管构建、单元测试和工具打包，并上传 `workload-packages`，
-仅用于传递给测试 job，保留 1 天。
+供测试和集成发布使用，保留 1 天。
 `test` 使用 Windows、Ubuntu、macOS 矩阵下载同一制品，按 `global.json` 中的精确版本
 安装独立的可写 .NET SDK（避免 `latestFeature` 切换到不匹配的 workload feature band）、
 JDK 17 和 `ErBWs/setup-ohos@v2` 提供的 HarmonyOS CLI 6.1.1.280；Ubuntu 额外安装
@@ -149,6 +149,14 @@ publish，检查 HAP 内原生库的 ELF 架构，并验证卸载和 workload re
 测试 job 不上传 HAP、日志或测试报告；结果（含 HAP 哈希）写入 job 日志。
 预期失败场景验证通过后显示 `PASS: negative test`，只有实际异常才打印原始失败日志并
 终止任务。某个平台失败不会取消其他平台。
+
+只有 `chaldea/openharmony-net` 的 `main` 推送会在三平台验证通过后发布集成包。
+构建使用 `<主版本.次版本.补丁>-ci.<run_number>.<run_attempt>` 和 `buildFromSource: true`，
+将同一批已验证的 `artifacts/ci-packages/` 包发布到 `https://nuget.pkg.github.com/chaldea/index.json`。
+图形 NativeAssets 仍由正式发布流程提供。安装工具 `Chaldea.OpenHarmony.Workload` 最后上传，
+Miko 依据它的版本选择完整的一批包。发布 job 使用 `GITHUB_TOKEN` 的 `packages: write` 权限。
+首次发布后，按 [Miko 开发说明](https://github.com/chaldea/miko/blob/main/DEVELOPMENT.md)
+为 `chaldea/miko` 授予所需包的 Actions 读取权限。正式版仍通过原发布工作流推送到 nuget.org。
 
 PR 制品中的托管和工具包由当前源码构建。`tools/ci-runtime-packages.json` 中的
 `buildFromSource: true` 表示使用从固定源码构建的 runtime 基线。PR 和 tag 发布从同一份
@@ -176,7 +184,7 @@ gh release create $tag "$assets/runtime.zip" "$assets/runtime.zip.sha256" `
 Actions 变量 `RUNTIME_BASELINE_REPOSITORY` 设为存放基线的公开仓库，例如
 `chaldea/openharmony-net`。缺少基线、校验和不匹配或 provenance 不符时，CI 会报错。
 
-也可以将 `buildFromSource` 改为 `false`，在 CI 配置中填入从 NuGet 下载的同版本签名包的
+仅对固定版本的 PR 验证，也可以将 `buildFromSource` 改为 `false`，在 CI 配置中填入从 NuGet 下载的同版本签名包的
 SHA-256。本地复现可构建或恢复基线，执行 `PackTools`、`PackRuntime` 和
 `tools/prepare-ci-packages.ps1`，再给下面的 `verify-workload.ps1` 传入
 `-PackageSource ./artifacts/ci-packages`。使用恢复目录时，将其作为 `PackRuntime` 的
