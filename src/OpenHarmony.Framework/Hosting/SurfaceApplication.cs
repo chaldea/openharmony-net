@@ -30,7 +30,7 @@ public static unsafe class SurfaceApplication
         var table = (NativeCallbacks*)RuntimeHelpers.AllocateTypeAssociatedMemory(typeof(SurfaceApplication), sizeof(NativeCallbacks));
         *table = new NativeCallbacks
         {
-            Version = 1, Create = &Create, Frame = &Frame, Destroy = &Destroy,
+            Version = 2, Request = &Request, Complete = &Complete, Create = &Create, Frame = &Frame, Destroy = &Destroy,
             Touch = &Touch, Back = &Back, Active = &Active, Text = &Text, Key = &Key, Editor = &Editor, Navigate = &Navigate
         };
         return table;
@@ -80,7 +80,7 @@ public static unsafe class SurfaceApplication
         if (previous == null) return;
         AccessibilityBridge.Detach();
         try { previous.OnDestroyed(); }
-        finally { _host = null; }
+        finally { _host = null; PlatformRequests.CancelAll(); }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -136,6 +136,20 @@ public static unsafe class SurfaceApplication
         catch (Exception error) { Fail(error); return 0; }
     }
 
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static int Request(byte* buffer, int capacity)
+    {
+        try { return PlatformRequests.Read(new Span<byte>(buffer, capacity)); }
+        catch (Exception ex) { Log(ex.Message); return 0; }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void Complete(byte* buffer, int length)
+    {
+        try { PlatformRequests.Complete(new ReadOnlySpan<byte>(buffer, length)); }
+        catch (Exception ex) { Log(ex.Message); }
+    }
+
     private static void Fail(Exception error) { _failed = true; Log("OH_FRAMEWORK_ERROR " + error); }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -170,5 +184,7 @@ public static unsafe class SurfaceApplication
         public delegate* unmanaged[Cdecl]<int, void> Key;
         public delegate* unmanaged[Cdecl]<byte*, int, int> Editor;
         public delegate* unmanaged[Cdecl]<byte*, int, void> Navigate;
+        public delegate* unmanaged[Cdecl]<byte*, int, int> Request;
+        public delegate* unmanaged[Cdecl]<byte*, int, void> Complete;
     }
 }

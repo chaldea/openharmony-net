@@ -87,7 +87,7 @@ void Created(OH_NativeXComponent* component, void* window)
     if (!initialize) { Log("OH_HOST_ERROR configure assembly before creating the surface"); Release(); return; }
     surfaceComponent = component;
     managed = initialize();
-    if (!managed || managed->version != 1 || managed->create(GetProc, Log) != 1) { Release(); return; }
+    if (!managed || managed->version != 2 || managed->create(GetProc, Log) != 1) { Release(); return; }
     ready = true;
     firstFrame = true;
     managed->active(active ? 1 : 0);
@@ -176,19 +176,33 @@ napi_value Key(napi_env env, napi_callback_info info)
     if (ready && Arg(env, info, arg) && napi_get_value_int32(env, arg, &key) == napi_ok) managed->key(key);
     return Undefined(env);
 }
-napi_value Editor(napi_env env, napi_callback_info)
+napi_value ReadManaged(napi_env env, bool request)
 {
     std::string text;
     if (ready) {
-        int32_t length = managed->editor(nullptr, 0);
+        auto read = request ? managed->request : managed->editor;
+        int32_t length = read(nullptr, 0);
         if (length > 0 && length < 1024 * 1024) {
             text.resize(length);
-            managed->editor(text.data(), length);
+            read(text.data(), length);
         }
     }
     napi_value value;
     napi_create_string_utf8(env, text.data(), text.size(), &value);
     return value;
+}
+napi_value Editor(napi_env env, napi_callback_info) { return ReadManaged(env, false); }
+napi_value Request(napi_env env, napi_callback_info) { return ReadManaged(env, true); }
+napi_value Complete(napi_env env, napi_callback_info info)
+{
+    napi_value arg;
+    size_t length = 0;
+    if (ready && Arg(env, info, arg) && napi_get_value_string_utf8(env, arg, nullptr, 0, &length) == napi_ok) {
+        std::string data(length + 1, 0);
+        if (napi_get_value_string_utf8(env, arg, data.data(), data.size(), &length) == napi_ok)
+            managed->complete(data.data(), static_cast<int32_t>(length));
+    }
+    return Undefined(env);
 }
 napi_value Navigate(napi_env env, napi_callback_info info)
 {
@@ -212,6 +226,8 @@ napi_value Init(napi_env env, napi_value exports)
         {"back", nullptr, Back, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"text", nullptr, Text, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"key", nullptr, Key, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"request", nullptr, Request, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"complete", nullptr, Complete, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"editor", nullptr, Editor, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"navigate", nullptr, Navigate, nullptr, nullptr, nullptr, napi_default, nullptr}
     };

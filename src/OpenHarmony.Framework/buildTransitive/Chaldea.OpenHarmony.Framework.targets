@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <OpenHarmonyFrameworkRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</OpenHarmonyFrameworkRoot>
-    <DefineConstants>$(DefineConstants);OPENHARMONY_SURFACE_ACCESSIBILITY</DefineConstants>
+    <DefineConstants>$(DefineConstants);OPENHARMONY_SURFACE_ACCESSIBILITY;OPENHARMONY_PLATFORM_SERVICES</DefineConstants>
   </PropertyGroup>
   <UsingTask TaskName="OpenHarmony.Framework.Tasks.PackageHap" AssemblyFile="$(OpenHarmonyFrameworkRoot)/tools/net11.0/OpenHarmony.Framework.Tasks.dll" />
   <UsingTask TaskName="OpenHarmony.Framework.Tasks.RunHap" AssemblyFile="$(OpenHarmonyFrameworkRoot)/tools/net11.0/OpenHarmony.Framework.Tasks.dll" />
@@ -32,7 +32,7 @@
   <Target Name="PackageOpenHarmonySurface" AfterTargets="Publish" DependsOnTargets="_PackageOpenHarmonyHap"
           Condition="'$(OpenHarmonySurface)' == 'true' and '$(OpenHarmonyWorkloadRoot)' == ''" />
   <Target Name="_PackageOpenHarmonyHap" DependsOnTargets="_PrepareOpenHarmonyHap">
-    <PackageHap ProjectDirectory="$(MSBuildProjectDirectory)" StageTemplate="$(_OpenHarmonyStageTemplate)" BuildMode="$(_OpenHarmonyBuildMode)"
+    <PackageHap PasteboardReason="$(OpenHarmonyPasteboardReason)" LocationReason="$(OpenHarmonyLocationReason)" ProjectDirectory="$(MSBuildProjectDirectory)" StageTemplate="$(_OpenHarmonyStageTemplate)" BuildMode="$(_OpenHarmonyBuildMode)"
                 PublishDirectory="$(PublishDir)" WorkDirectory="$(_OpenHarmonyWorkDirectory)" HapPath="$(OpenHarmonyHapPath)"
                 AssemblyName="$(AssemblyName)" BundleName="$(OpenHarmonyBundleName)" Abi="$(OpenHarmonyAbi)"
                 CommandLineTools="$(OpenHarmonyCommandLineTools)" JavaHome="$(OpenHarmonyJavaHome)" />

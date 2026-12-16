@@ -14,4 +14,6 @@ struct SurfaceCallbacks {
     void (*key)(int32_t key);
     int32_t (*editor)(char* utf8, int32_t capacity);
     void (*navigate)(const char* utf8, int32_t length);
+    int32_t (*request)(char* utf8, int32_t capacity);
+    void (*complete)(const char* utf8, int32_t length);
 };

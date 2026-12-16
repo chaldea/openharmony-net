@@ -6,3 +6,5 @@ export const text: (value: string) => void;
 export const key: (key: number) => void;
 export const editor: () => string;
 export const navigate: (route: string) => void;
+export const request: () => string;
+export const complete: (value: string) => void;
