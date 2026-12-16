@@ -132,9 +132,9 @@ HAP 输出至 `artifacts/sample/`。本机 SDK/Java 路径通过参数提供，�
 
 五个第三方子模块的 URL 和提交由 `.gitmodules` / Git 索引固定。
 `src/`、`tests/`、`tools/` 和 `examples/` 中的改动直接提交到本仓库。
-统一的 CI 工作流位于 `.github/workflows/build.yml`，由匹配路径的 PR、手动运行和 `main` 推送触发。
+`.github/workflows/build.yml` 由匹配路径的 PR 或手动运行触发。
 `build` 在 Windows 执行托管构建、单元测试和工具打包，并上传 `workload-packages`，
-供测试和集成发布使用，保留 1 天。
+供三平台测试使用，保留 1 天。
 `test` 使用 Windows、Ubuntu、macOS 矩阵下载同一制品，按 `global.json` 中的精确版本
 安装独立的可写 .NET SDK（避免 `latestFeature` 切换到不匹配的 workload feature band）、
 JDK 17 和 `ErBWs/setup-ohos@v2` 提供的 HarmonyOS CLI 6.1.1.280；Ubuntu 额外安装
@@ -150,9 +150,11 @@ publish，检查 HAP 内原生库的 ELF 架构，并验证卸载和 workload re
 预期失败场景验证通过后显示 `PASS: negative test`，只有实际异常才打印原始失败日志并
 终止任务。某个平台失败不会取消其他平台。
 
-只有 `chaldea/openharmony-net` 的 `main` 推送会在三平台验证通过后发布集成包。
-构建使用 `<主版本.次版本.补丁>-ci.<run_number>.<run_attempt>` 和 `buildFromSource: true`，
-将同一批已验证的 `artifacts/ci-packages/` 包发布到 `https://nuget.pkg.github.com/chaldea/index.json`。
+`chaldea/openharmony-net` 的 `main` 推送单独触发 `.github/workflows/publish-integration.yml`。
+`PackIntegration` 在 Windows 上编译一次合并后的代码，打包工具和两个运行时，保留包内容与来源检查。
+合并后不再运行单元测试或三平台安装与 HAP 验证。
+构建使用 `<主版本.次版本.补丁>-ci.<run_id>.<run_attempt>` 和 `buildFromSource: true`，
+将 `artifacts/ci-packages/` 中的包发布到 `https://nuget.pkg.github.com/chaldea/index.json`。
 图形 NativeAssets 仍由正式发布流程提供。安装工具 `Chaldea.OpenHarmony.Workload` 最后上传，
 Miko 依据它的版本选择完整的一批包。发布 job 使用 `GITHUB_TOKEN` 的 `packages: write` 权限。
 首次发布后，按 [Miko 开发说明](https://github.com/chaldea/miko/blob/main/DEVELOPMENT.md)

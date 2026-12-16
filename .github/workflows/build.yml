@@ -1,10 +1,9 @@
 name: Build and test
 on:
-  push:
-    branches: [main]
   pull_request:
     paths:
       - '.github/workflows/build.yml'
+      - '.github/workflows/publish-integration.yml'
       - 'src/**'
       - 'tests/**'
       - 'tools/**'
@@ -40,9 +39,6 @@ jobs:
         run: |
           [xml]$props = Get-Content Directory.Build.props
           $version = $props.Project.PropertyGroup.OpenHarmonyPackageVersion.InnerText
-          if ($env:GITHUB_EVENT_NAME -eq 'push') {
-            $version = "$($version.Split('-')[0])-ci.$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
-          }
           "value=$version" >> $env:GITHUB_OUTPUT
           "sdk=$((Get-Content -Raw global.json | ConvertFrom-Json).sdk.version)" >> $env:GITHUB_OUTPUT
           "WORKLOAD_VERSION=$version" >> $env:GITHUB_ENV
@@ -62,15 +58,12 @@ jobs:
           global-json-file: global.json
       - name: Build and test the unified solution
         run: ./build.ps1 -Target Test -Version $env:WORKLOAD_VERSION
-      - name: Package managed and build tools
+      - name: Pack the workload for platform validation
         run: |
           ./tools/install-native-sdk.ps1 -ApiLevels 15
-          ./build.ps1 -Target PackTools -Version $env:WORKLOAD_VERSION -FrameworkNativeSdk ./artifacts/native/sdk/15/native
-      - name: Package the NativeAOT runtime baseline for this workload version
-        if: steps.version.outputs.build-runtime == 'True'
-        run: ./build.ps1 -Target PackRuntime -Version $env:WORKLOAD_VERSION -RuntimeArtifacts ./artifacts/runtime-baseline
-      - name: Complete the workload feed with pinned native runtime packages
-        run: ./tools/prepare-ci-packages.ps1 -Version $env:WORKLOAD_VERSION
+          $target = if ('${{ steps.version.outputs.build-runtime }}' -eq 'True') { 'PackIntegration' } else { 'PackTools' }
+          ./build.ps1 -Target $target -Version $env:WORKLOAD_VERSION -RuntimeArtifacts ./artifacts/runtime-baseline
+          ./tools/prepare-ci-packages.ps1 -Version $env:WORKLOAD_VERSION
       - uses: actions/upload-artifact@v4
         with:
           name: workload-packages
@@ -188,33 +181,3 @@ jobs:
           dotnet publish workload-app/WorkloadSmoke.csproj -c Release -warnaserror:NU1603
           dotnet publish workload-app/WorkloadSmoke.csproj -c Release -warnaserror:NU1603 -p:OpenHarmonyAbi=arm64-v8a
           "$tool" workload uninstall
-
-  publish:
-    name: Publish integration packages
-    if: github.event_name == 'push' && github.repository == 'chaldea/openharmony-net'
-    needs: [build, test]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: workload-packages
-          path: packages
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: ${{ needs.build.outputs.sdk-version }}
-      - name: Publish tested packs, then make the build discoverable by Miko
-        shell: bash
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
-          GITHUB_TOKEN: ${{ github.token }}
-          NuGetPackageSourceCredentials_GitHub: Username=${{ github.actor }};Password=${{ github.token }}
-        run: |
-          dotnet nuget add source https://nuget.pkg.github.com/chaldea/index.json --name GitHub
-          # Keep the installer out of the first push. Its version signals a complete feed.
-          tool="Chaldea.OpenHarmony.Workload.$VERSION.nupkg"
-          mv "packages/$tool" .
-          dotnet nuget push "packages/*.nupkg" --source GitHub --api-key "$GITHUB_TOKEN" --skip-duplicate
-          dotnet nuget push "$tool" --source GitHub --api-key "$GITHUB_TOKEN" --skip-duplicate

@@ -1,0 +1,86 @@
+name: Publish integration packages
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    if: github.repository == 'chaldea/openharmony-net'
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      DOTNET_INSTALL_DIR: ${{ github.workspace }}/artifacts/build-sdk
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.longpaths
+      GIT_CONFIG_VALUE_0: 'true'
+    defaults:
+      run:
+        shell: pwsh
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+      sdk-version: ${{ steps.version.outputs.sdk }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve integration version
+        id: version
+        run: |
+          [xml]$props = Get-Content Directory.Build.props
+          $prefix = $props.Project.PropertyGroup.OpenHarmonyPackageVersion.InnerText.Split('-')[0]
+          # Workflow run numbers reset when splitting workflows. Keep new builds ahead of the previous feed.
+          $version = "$prefix-ci.$env:GITHUB_RUN_ID.$env:GITHUB_RUN_ATTEMPT"
+          "value=$version" >> $env:GITHUB_OUTPUT
+          "sdk=$((Get-Content -Raw global.json | ConvertFrom-Json).sdk.version)" >> $env:GITHUB_OUTPUT
+          "WORKLOAD_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Download the pinned NativeAOT runtime baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNTIME_BASELINE_REPOSITORY: ${{ vars.RUNTIME_BASELINE_REPOSITORY || github.repository }}
+        run: ./tools/runtime-baseline.ps1 -Action Restore -Repository $env:RUNTIME_BASELINE_REPOSITORY
+      - name: Check out the runtime SDK catalog
+        run: git submodule update --init --depth 1 dotnet/runtime
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build and pack the merged commit
+        run: |
+          ./tools/install-native-sdk.ps1 -ApiLevels 15
+          ./build.ps1 -Target PackIntegration -Version $env:WORKLOAD_VERSION -RuntimeArtifacts ./artifacts/runtime-baseline
+          ./tools/prepare-ci-packages.ps1 -Version $env:WORKLOAD_VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workload-packages
+          path: artifacts/ci-packages/*.nupkg
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Publish integration packages
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: workload-packages
+          path: packages
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ needs.pack.outputs.sdk-version }}
+      - name: Publish packs, then make the build discoverable by Miko
+        shell: bash
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
+          GITHUB_TOKEN: ${{ github.token }}
+          NuGetPackageSourceCredentials_GitHub: Username=${{ github.actor }};Password=${{ github.token }}
+        run: |
+          dotnet nuget add source https://nuget.pkg.github.com/chaldea/index.json --name GitHub
+          # Keep the installer out of the first push. Its version signals a complete feed.
+          tool="Chaldea.OpenHarmony.Workload.$VERSION.nupkg"
+          mv "packages/$tool" .
+          dotnet nuget push "packages/*.nupkg" --source GitHub --api-key "$GITHUB_TOKEN" --skip-duplicate
+          dotnet nuget push "$tool" --source GitHub --api-key "$GITHUB_TOKEN" --skip-duplicate
