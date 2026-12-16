@@ -154,7 +154,7 @@ publish，检查 HAP 内原生库的 ELF 架构，并验证卸载和 workload re
 `PackIntegration` 在 Windows 上编译一次合并后的代码，打包工具和两个运行时，保留包内容与来源检查。
 合并后不再运行单元测试或三平台安装与 HAP 验证。
 构建使用 `<主版本.次版本.补丁>-ci.<run_id>.<run_attempt>` 和 `buildFromSource: true`，
-将 `artifacts/ci-packages/` 中的包发布到 `https://nuget.pkg.github.com/chaldea/index.json`。
+在同一台 Windows 运行器上直接将 `artifacts/ci-packages/` 中的包发布到 `https://nuget.pkg.github.com/chaldea/index.json`。
 图形 NativeAssets 仍由正式发布流程提供。安装工具 `Chaldea.OpenHarmony.Workload` 最后上传，
 Miko 依据它的版本选择完整的一批包。发布 job 使用 `GITHUB_TOKEN` 的 `packages: write` 权限。
 首次发布后，按 [Miko 开发说明](https://github.com/chaldea/miko/blob/main/DEVELOPMENT.md)
