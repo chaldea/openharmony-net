@@ -9,6 +9,9 @@ public sealed class PackageHap : HapTask
     [Required] public string StageTemplate { get; set; } = "";
     [Required] public string BuildMode { get; set; } = "";
 
+    public string PasteboardReason { get; set; } = "";
+    public string LocationReason { get; set; } = "";
+
     protected override void ExecuteHap()
     {
         string stage = Path.Combine(WorkDirectory, "Stage");
@@ -24,6 +27,8 @@ public sealed class PackageHap : HapTask
             {
                 string text = File.ReadAllText(file).Replace("@BUNDLE_NAME@", BundleName)
                     .Replace("@ASSEMBLY_NAME@", AssemblyName).Replace("@ABI@", Abi);
+                if (LocationReason.Length > 0 || PasteboardReason.Length > 0)
+                    text = ConfigurePermissions(file, text);
                 if (!File.Exists(destination) || File.ReadAllText(destination) != text)
                     File.WriteAllText(destination, text);
             }
@@ -41,6 +46,41 @@ public sealed class PackageHap : HapTask
         Directory.CreateDirectory(Path.GetDirectoryName(HapPath)!);
         File.Copy(hap, HapPath, true);
         Log.LogMessage(MessageImportance.High, "OpenHarmony HAP: {0}", HapPath);
+    }
+
+    // Generated Stage manifests and string resources are strict JSON, even though the
+    // build tool also supports JSON5. Only modify the entry module and its strings.
+    private string ConfigurePermissions(string file, string text)
+    {
+        var path = file.Replace(Path.DirectorySeparatorChar, '/');
+        var manifest = path.EndsWith("/entry/src/main/module.json5", StringComparison.Ordinal);
+        if (!manifest && !path.EndsWith("/entry/src/main/resources/base/element/string.json", StringComparison.Ordinal))
+            return text;
+
+        var root = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        void Add(string resource, string reason, params string[] permissions)
+        {
+            if (string.IsNullOrWhiteSpace(reason)) return;
+            if (!manifest)
+            {
+                root["string"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject { ["name"] = resource, ["value"] = reason });
+                return;
+            }
+            foreach (var name in permissions)
+                root["module"]!["requestPermissions"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject
+                {
+                    ["name"] = "ohos.permission." + name,
+                    ["reason"] = "$string:" + resource,
+                    ["usedScene"] = new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["abilities"] = new System.Text.Json.Nodes.JsonArray("EntryAbility"),
+                        ["when"] = "inuse"
+                    }
+                });
+        }
+        Add("location_reason", LocationReason, "APPROXIMATELY_LOCATION", "LOCATION");
+        Add("pasteboard_reason", PasteboardReason, "READ_PASTEBOARD");
+        return root.ToJsonString();
     }
 
     private void RunLauncher(string name, string stage, params string[] arguments)

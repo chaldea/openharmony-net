@@ -1,5 +1,6 @@
 import platform from 'libopenharmony_framework.so';
 import { inputMethod } from '@kit.IMEKit';
+import { dispatch, stopMotion } from './PlatformServices';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 interface EditorState {
@@ -32,12 +33,17 @@ export struct SurfaceView {
 
   aboutToAppear(): void {
     this.alive = true;
-    this.timer = setInterval(() => { this.syncEditor(); }, 50);
+    this.timer = setInterval(() => {
+      this.syncEditor();
+      const request = platform.request();
+      if (request) dispatch(this.getUIContext(), request);
+    }, 50);
   }
 
   aboutToDisappear(): void {
     this.alive = false;
     clearInterval(this.timer);
+    stopMotion();
     this.detach();
   }
 

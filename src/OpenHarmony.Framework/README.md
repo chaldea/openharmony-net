@@ -151,3 +151,21 @@ consumption diagnostic; Anime in the Miko repository supplies the visual/control
 
 References: [AVPlayer NDK guide](https://github.com/openharmony/docs/blob/master/en/application-dev/media/media/using-ndk-avplayer-for-video-playback.md),
 [Huawei AVPlayer API](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/capi-avplayer).
+
+## Stage system services
+
+Call `new OpenHarmony.DocumentViewPicker().SelectAsync(true, ".txt", ".md")` to
+import selected documents into the app cache. The result contains local paths.
+Copy long-lived data to the files directory. Cancellation raises
+`OperationCanceledException`. `PlatformServices` exposes typed asynchronous
+device, battery, bundle, network, media, keyboard, pasteboard, notification,
+location, vibration and accessibility operations. Set `OpenHarmonyLocationReason`
+and/or `OpenHarmonyPasteboardReason` in the application project to declare
+foreground location and pasteboard read access with user-visible explanations.
+Only declare READ_PASTEBOARD with an approved signing profile. Without a grant,
+reading throws UnauthorizedAccessException and writing remains independent.
+
+These APIs require an active SurfaceView. Stage pulls requests from the UI timer
+and completes them by ID using callback ABI 2. The managed package, native host
+and Stage template must be rebuilt together. Surface teardown cancels pending
+requests. The bridge transports UTF-8 metadata, with a 1 MiB request limit.
