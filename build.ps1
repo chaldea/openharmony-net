@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Build','Test','PackTools','PackRuntime','Pack')][string]$Target = 'Test',
+    [ValidateSet('Build','Test','PackTools','PackRuntime','PackIntegration','Pack')][string]$Target = 'Test',
     [ValidateSet('Debug','Release')][string]$Configuration = 'Release',
     [string]$Version = '11.0.0-ohos.1-preview.1',
     [switch]$IncludeWindowsMsi,
@@ -21,7 +21,7 @@ try {
         Invoke-Checked dotnet @('test','OpenHarmony.slnx','-c',$Configuration,'--no-build','--nologo',
             '--logger','trx','--results-directory','artifacts/test-results')
     }
-    if ($Target -in @('PackTools','Pack')) {
+    if ($Target -in @('PackTools','PackIntegration','Pack')) {
         if (!$FrameworkNativeSdk -and $env:OHOS_COMMAND_LINE_TOOLS) {
             $FrameworkNativeSdk = Join-Path $env:OHOS_COMMAND_LINE_TOOLS 'sdk/default/openharmony/native'
         }
@@ -32,7 +32,8 @@ try {
         # NuGet's timestamp check does not notice a changed Git revision.
         $catalog = Get-Content -Raw (Join-Path $RepoRoot 'tools/release-packages.json') | ConvertFrom-Json
         foreach ($id in $catalog.packages) {
-            if ($Target -eq 'PackTools' -and ($id -like '*.Runtime.NativeAot.*' -or $id -like '*.NativeAssets.HarmonyOS')) { continue }
+            if ($Target -ne 'Pack' -and $id -like '*.NativeAssets.HarmonyOS') { continue }
+            if ($Target -eq 'PackTools' -and $id -like '*.Runtime.NativeAot.*') { continue }
             $package = Join-Path $RepoRoot "artifacts/packages/$id.$Version.nupkg"
             if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package }
         }
@@ -53,7 +54,7 @@ try {
             Invoke-Checked dotnet (@('pack',"src/$project/$project.csproj",'-c',$Configuration,'--no-build','--nologo') + $properties)
         }
     }
-    if ($Target -in @('PackRuntime','Pack')) {
+    if ($Target -in @('PackRuntime','PackIntegration','Pack')) {
         if (!$RuntimeArtifacts) { $RuntimeArtifacts = Join-Path $RepoRoot 'artifacts/native/runtime' }
         if (!$SdkCatalog) { $SdkCatalog = Join-Path $RepoRoot 'dotnet/runtime/eng/openharmony/sdk-catalog.json' }
         $runtimeCommit = (& git -C dotnet/runtime rev-parse HEAD).Trim()
