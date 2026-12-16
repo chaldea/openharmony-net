@@ -125,6 +125,11 @@ jobs:
         with:
           path: ~/ohos-sdk/command-line-tools
           key: windows-ohos-cli-${{ runner.arch }}-${{ env.HARMONYOS_CLI_VERSION }}
+      - name: Ensure unzip is available for setup-ohos
+        if: runner.os == 'Windows' && steps.windows-ohos-cache.outputs.cache-hit != 'true'
+        run: |
+          command -v unzip >/dev/null || choco install unzip -y --no-progress
+          unzip -v
       - name: Setup HarmonyOS CLI tools
         uses: ErBWs/setup-ohos@v2
         with:

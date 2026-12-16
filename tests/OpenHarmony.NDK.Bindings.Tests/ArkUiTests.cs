@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using OpenHarmony.NDK.Bindings.Native.Generated.ArkUI;
+using OpenHarmony.NDK.Bindings.Native.Manual.Accessibility;
 
 namespace OpenHarmony.NDK.Bindings.Tests;
 
@@ -12,6 +13,16 @@ public sealed class ArkUiTests
         Assert.Equal(24, Marshal.SizeOf<ArkUiAccessibleRangeInfo>());
         Assert.Equal(12, Marshal.SizeOf<ArkUiAccessibleGridInfo>());
         Assert.Equal(20, Marshal.SizeOf<ArkUiAccessibleGridItemInfo>());
+    }
+
+    [Fact]
+    public void XComponent_provider_matches_native_callback_and_action_layouts()
+    {
+        Assert.Equal(7 * IntPtr.Size, Marshal.SizeOf<AccessibilityCallbacks>());
+        Assert.Equal(4 * IntPtr.Size, Marshal.OffsetOf<AccessibilityCallbacks>(nameof(AccessibilityCallbacks.Execute)).ToInt32());
+        Assert.Equal(6 * IntPtr.Size, Marshal.OffsetOf<AccessibilityCallbacks>(nameof(AccessibilityCallbacks.Cursor)).ToInt32());
+        Assert.Equal(16, Marshal.SizeOf<AccessibilityNative.ScreenRect>());
+        Assert.Equal(2 * IntPtr.Size, Marshal.SizeOf<AccessibilityNative.NativeAction>());
     }
 
     [Fact]

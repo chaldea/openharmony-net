@@ -1,3 +1,4 @@
+using OpenHarmony.Accessibility;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenHarmony.Graphics;
@@ -16,6 +17,8 @@ public abstract class SurfaceView
 {
     public PlatformDispatcher Dispatcher { get; } = new();
     public EglContext GraphicsContext { get; internal set; } = null!;
+    /// <summary>Read once after OnCreated. Return null to opt out of virtual accessibility nodes.</summary>
+    public virtual AccessibilityNodeProvider? AccessibilityNodeProvider => null;
     public virtual void OnCreated() { }
     public abstract bool OnFrame(SurfaceFrame frame);
     public virtual void OnDestroyed() { }
