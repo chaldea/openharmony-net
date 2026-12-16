@@ -47,14 +47,10 @@ jobs:
           ./build.ps1 -Target PackIntegration -Version $env:WORKLOAD_VERSION -RuntimeArtifacts ./artifacts/runtime-baseline
           ./tools/prepare-ci-packages.ps1 -Version $env:WORKLOAD_VERSION
       - name: Publish packs, then make the build discoverable by Miko
-        shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
           NuGetPackageSourceCredentials_GitHub: Username=${{ github.actor }};Password=${{ github.token }}
         run: |
           dotnet nuget add source https://nuget.pkg.github.com/chaldea/index.json --name GitHub --configfile NuGet.Config
-          # Keep the installer out of the first push. Its version signals a complete feed.
-          tool="Chaldea.OpenHarmony.Workload.$WORKLOAD_VERSION.nupkg"
-          mv "artifacts/ci-packages/$tool" artifacts/
-          dotnet nuget push "artifacts/ci-packages/*.nupkg" --source GitHub --api-key "$GITHUB_TOKEN" --skip-duplicate
-          dotnet nuget push "artifacts/$tool" --source GitHub --api-key "$GITHUB_TOKEN" --skip-duplicate
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to configure the GitHub Packages source.' }
+          ./tools/push-ci-packages.ps1 -Version $env:WORKLOAD_VERSION -Source GitHub
