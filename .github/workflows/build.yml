@@ -64,6 +64,13 @@ jobs:
           $target = if ('${{ steps.version.outputs.build-runtime }}' -eq 'True') { 'PackIntegration' } else { 'PackTools' }
           ./build.ps1 -Target $target -Version $env:WORKLOAD_VERSION -RuntimeArtifacts ./artifacts/runtime-baseline
           ./tools/prepare-ci-packages.ps1 -Version $env:WORKLOAD_VERSION
+      - name: Check NuGet push with a local Windows feed
+        run: |
+          $feed = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'workload-feed')
+          ./tools/push-ci-packages.ps1 -Version $env:WORKLOAD_VERSION -Source $feed.FullName
+          $expected = Get-ChildItem ./artifacts/ci-packages -File -Filter '*.nupkg'
+          $actual = Get-ChildItem $feed.FullName -File -Filter '*.nupkg'
+          if (Compare-Object $expected.Name $actual.Name) { throw 'Local push did not reproduce the staged feed.' }
       - uses: actions/upload-artifact@v4
         with:
           name: workload-packages
